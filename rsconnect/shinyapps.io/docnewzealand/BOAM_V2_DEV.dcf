@@ -1,0 +1,10 @@
+name: BOAM_V2_DEV
+title:
+username: docnewzealand
+account: docnewzealand
+server: shinyapps.io
+hostUrl: https://api.shinyapps.io/v1
+appId: 17831686
+bundleId: 12509620
+url: https://docnewzealand.shinyapps.io/BOAM_V2_DEV/
+version: 1

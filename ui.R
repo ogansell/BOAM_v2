@@ -186,10 +186,10 @@ ui <- fluidPage(
                       class = "form-section",
 
                       HTML("
-                        <p>This net gain model evaluates offset proposals for ecological equivalence and net gain across biodiversity type, 
+                        <p>This model evaluates offset proposals for ecological equivalence and net gain across biodiversity type,
                         amount, and time, based on user inputs, and can be used to simulate numerous biodiversity offset scenarios to compare predicted outcomes.</p>
 
-                        <p>The Net Gain Model is based on the biodiversity offset accounting model (BOAM, Maseyk 2016^) 
+                        <p>This model (BOAM v2) is based on the biodiversity offset accounting model (BOAM, Maseyk 2016^)
                         and retains the hierarchical, relatively disaggregated structure (Figure 1) and use of 
                         Net Present Biodiversity Value (NPBV) to indicate predicated outcomes from offset proposals, 
                         coupled with prediction intervals to describe certainty associated with the model outputs.</p>
@@ -249,6 +249,24 @@ ui <- fluidPage(
                              even where the mean outcome may be neutral or positive. Similarly, a positive mean NPBV with a 90% prediction interval that
                              includes zero indicates that the proposed offset may only achieve no net loss, thereby failing to guarantee a net gain outcome."),
 
+                      tags$h4("What is a Benchmark Value?"),
+
+                      tags$p("The Benchmark Value represents the highest possible condition for a given Biodiversity
+                             Attribute — a reference point against which the measured values at the Impact and Offset
+                             sites are scaled. It must be expressed in the same measurement unit used to describe that
+                             attribute (e.g. if the attribute is measured as a percentage cover, the benchmark is the
+                             percentage cover value representing the best attainable condition for that attribute)."),
+
+                      tags$p("Each Mean, P5, and P95 measurement entered for an attribute is divided by its Benchmark
+                             Value before being carried into the NPBV calculation (see ", tags$em("Impact Score"),
+                             " and ", tags$em("Offset Score"), " in the formula above). This converts the raw
+                             measurement into a proportion of the best possible condition, so that attributes measured
+                             on different scales or in different units can still be combined and compared on a common,
+                             disaggregated currency. Benchmark Values should be set using the best available ecological
+                             reference condition for the attribute (e.g. from reference sites, published condition
+                             metrics, or expert judgement), and documented in the supporting information for the
+                             assessment."),
+
                       tags$h4("Choosing a distribution: which one fits your data?"),
 
                       tags$p("The model offers a few different ways of describing the uncertainty in a measurement,
@@ -294,10 +312,22 @@ ui <- fluidPage(
                       tags$p("If you're unsure which option applies, ask: ", tags$em("was this a direct count from survey
                              plots, a continuous measurement with known variability, or a best estimate from an expert
                              because direct data wasn't available?"), " That will usually point to the right choice."),
-                      
+
+                      tags$p(tags$strong("A note on Expert elicited values and the Statistical Distribution selector: "),
+                             "the Statistical Distribution chosen for an attribute (Normal, Poisson, or Negative
+                             Binomial) only applies to measurement points entered as a mean/SD, Poisson count, or
+                             Negative Binomial count. Any individual measurement point entered as ", tags$strong("Expert
+                             elicited"), " is always simulated as Normal, regardless of that selection — it does not
+                             override or change the attribute's chosen distribution for its other measurement points,
+                             and the attribute's distribution choice does not change how an expert-elicited point is
+                             simulated either. This is because the expert-elicited mean and SD are derived directly
+                             from the low/median/high estimates assuming they are symmetric quantiles of a Normal
+                             distribution; simulating that derived mean/SD under a different distribution shape would
+                             misrepresent the expert's stated uncertainty rather than preserve it."),
+
                       tags$h4("For further information and assistance:"),
                       
-                      tags$p("For further information on the Net Gain Model see:
+                      tags$p("For further information on BOAM v2 see:
                             [ms in development – to add reference when available]"),
                       
                       tags$p("^For further information on the biodiversity offsetting accounting model see:
@@ -318,7 +348,7 @@ ui <- fluidPage(
                       h4("Important First Steps"),
                       tags$ol(
                         tags$li("Read the ", tags$strong("About"), " tab."),
-                        tags$li("Read the ", tags$strong("Net Gain Model Principles"), " (see below)."),
+                        tags$li("Read the ", tags$strong("BOAM v2 Model Principles"), " tab."),
                         tags$li("Choose your method for data entry (Options A or B below).")
                       ),
                       
@@ -367,14 +397,14 @@ ui <- fluidPage(
                       tags$hr()
                     )
                   ),
-                  # * Net Gain Model Principles ──────────────────────────────────────────
+                  # * BOAM v2 Model Principles ──────────────────────────────────────────
                   tabPanel(
-                    "Net Gain Model Principles",
+                    "BOAM v2 Model Principles",
                     div(
                       class = "form-section",
                       style = "max-width: 900px; margin: 0 auto;",
                       p("The purpose of these principles is to reinforce the protocols and standards that accompany the 
-                        Biodiversity Offsets Accounting Model and to further inform good practice use of the Net Gain Model. 
+                        Biodiversity Offsets Accounting Model and to further inform good practice use of BOAM v2.
                         Deviating from these principles risks inappropriate use of the model and undermining the credibility of any offset proposal."),
                       tags$table(
                         class = "table table-bordered",
@@ -520,55 +550,6 @@ ui <- fluidPage(
                                            selectInput("impact_area_unit", label = NULL, choices = c("","km","m","ha","m²"), width = "100%")
                                        ),
 
-                                       # Impact Area Data Type + conditionals (always start on a new row)
-                                       div(class = "input-block  row-start",
-                                           req_label("Attribute Measure Data Type"),
-                                           selectInput("impact_area_data_type", label = NULL,
-                                                       choices = c("","Empirical", "Modelled", "Expert elicited", "Proxy value"),
-                                                       width = "100%")),
-                                       conditionalPanel(
-                                         condition = "input.impact_area_data_type == 'Empirical'",
-                                         div(class = "input-block",
-                                             textAreaInput(
-                                               "impact_area_empirical_details",
-                                               "Provide sample size & duration:",
-                                               "",
-                                               placeholder = "250 words",
-                                               width = "100%",
-                                               rows = 3
-                                             )
-                                         )),
-
-                                       conditionalPanel(
-                                         condition = "input.impact_area_data_type == 'Modelled'",
-                                         textAreaInput("impact_area_modelled_details", "Describe the model:", "",
-                                                       placeholder = "250 words", width = "100%")
-                                       ),
-                                       conditionalPanel(
-                                         condition = "input.impact_area_data_type == 'Expert elicited'",
-                                         textAreaInput("impact_area_expert_details", "List expert(s) and affiliations:",
-                                                       placeholder = "250 words", "", width = "100%")
-                                       ),
-                                       conditionalPanel(
-                                         condition = "input.impact_area_data_type == 'Proxy value'",
-                                         textAreaInput("impact_area_proxy_details", "Give reference and/or describe:",
-                                                       placeholder = "250 words", "", width = "100%", rows = 6)
-                                       ),
-                                       conditionalPanel(
-                                         condition = "!(input.impact_area_data_type == 'Empirical' ||
-                                                     input.impact_area_data_type == 'Modelled' ||
-                                                     input.impact_area_data_type == 'Expert elicited' ||
-                                                     input.impact_area_data_type == 'Proxy value')",
-                                         # Greyed-out textarea (disabled)
-                                         tags$div(
-                                           style = "opacity: 0.5; pointer-events: none;",
-                                           textAreaInput("impact_sd_disabled",
-                                                         "Data Type Description",
-                                                         "",
-                                                         placeholder = "250 words",
-                                                         width = "100%")
-                                         )
-                                       ),
                                        # ── Prior Impact measurement ───────────────────────────────────────────
                                        div(class = "input-block row-start",
                                            req_label("Prior Impact — Data Type"),
@@ -925,6 +906,10 @@ ui <- fluidPage(
                                downloadButton("download_report_pdf", "Download Summary Report as pdf", class = "btn btn-dark-green"),
                                tags$br(), tags$br(), tags$br(),
                                downloadButton("download_long_report_pdf", "Download Full Report as pdf", class = "btn btn-dark-green"),
+                               tags$br(), tags$br(), tags$br(),
+                               downloadButton("download_summary_csv", "Download Component Summary as csv", class = "btn btn-dark-green"),
+                               tags$br(), tags$br(), tags$br(),
+                               downloadButton("download_attribute_csv", "Download Attribute Detail as csv", class = "btn btn-dark-green"),
                                tags$br(), tags$br(), tags$br()
                            )
                   )

@@ -29,6 +29,8 @@ server <- function(input, output, session) {
   sim_status <- reactiveVal(NULL)
   editing <- reactiveVal(FALSE)        # TRUE while editing a row
   edit_row_idx <- reactiveVal(NULL)    # 1-based row index being edited
+  pending_edit_row <- reactiveVal(NULL) # row index awaiting confirmation to discard unsaved changes
+  table_refresh <- reactiveVal(0)      # bumped to force a saved_table redraw with no state change
   
   # * SHELF live-derived displays -----------------------------------------------
   # Helper: render derived mean+SD from SHELF inputs in real time
@@ -197,9 +199,10 @@ server <- function(input, output, session) {
   # * render full table ----------------------------------------------------------
 
   output$saved_table <- renderDT({
-    
+
+    table_refresh() # dependency only: forces a redraw that re-syncs the client-side edit highlight
     df_prepared <- prepare_saved_results_df(saved_results())
-    
+
     make_saved_results_datatable(
       df = df_prepared,
       edit_row_idx = edit_row_idx()
@@ -237,14 +240,52 @@ server <- function(input, output, session) {
   # * edit row ----------------------------------------------------------
   
   observeEvent(input$edit_row, {
-    edit_saved_row(
-      row = as.integer(input$edit_row),
-      session = session,
-      numeric_ids = numeric_ids,
-      saved_results = saved_results,
-      edit_row_idx = edit_row_idx,
-      editing = editing
-    )
+    target_row <- as.integer(input$edit_row)
+
+    # Already mid-edit of a *different* row, or mid-entry of a brand-new
+    # (unsaved) record — switching now would silently discard that work.
+    switching_edit    <- isTRUE(editing()) && !is.null(edit_row_idx()) && !identical(edit_row_idx(), target_row)
+    unsaved_new_entry <- !isTRUE(editing()) && isTRUE(nzchar(trimws(paste0(
+      input$biodiversity_type, input$biodiversity_component, input$biodiversity_attribute
+    ))))
+
+    if (switching_edit || unsaved_new_entry) {
+      pending_edit_row(target_row)
+      showModal(unsaved_edit_modal())
+    } else {
+      edit_saved_row(
+        row = target_row,
+        session = session,
+        numeric_ids = numeric_ids,
+        saved_results = saved_results,
+        edit_row_idx = edit_row_idx,
+        editing = editing
+      )
+    }
+  })
+
+  observeEvent(input$confirm_edit_switch, {
+    removeModal()
+    row <- pending_edit_row()
+    if (!is.null(row)) {
+      edit_saved_row(
+        row = row,
+        session = session,
+        numeric_ids = numeric_ids,
+        saved_results = saved_results,
+        edit_row_idx = edit_row_idx,
+        editing = editing
+      )
+    }
+    pending_edit_row(NULL)
+  })
+
+  observeEvent(input$cancel_edit_switch, {
+    removeModal()
+    pending_edit_row(NULL)
+    # Undo the client-side JS's optimistic 'EDITING' highlight on the row that
+    # was clicked (edit_row_idx/editing state never actually changed server-side)
+    table_refresh(table_refresh() + 1)
   })
 
   output$cancel_edit_ui <- renderUI({
@@ -293,6 +334,28 @@ server <- function(input, output, session) {
     }
   )
   
+  # * download csv ----------------------------------------------------------
+
+  # Component-level summary (same data as the in-app Summary table / report)
+  output$download_summary_csv <- downloadHandler(
+    filename = function() {
+      paste0("summary_", Sys.Date(), ".csv")
+    },
+    content = function(file) {
+      write.csv(compute_summary(saved_results(), draw_store), file, row.names = FALSE, na = "")
+    }
+  )
+
+  # Attribute-level detail (same data as the report's Appendix / saved rows)
+  output$download_attribute_csv <- downloadHandler(
+    filename = function() {
+      paste0("attribute_detail_", Sys.Date(), ".csv")
+    },
+    content = function(file) {
+      write.csv(saved_results(), file, row.names = FALSE, na = "")
+    }
+  )
+
   # ---- SAVE: download JSON with inputs + saved_results ----
   output$draft_export <- downloadHandler(
     filename = function() {
@@ -315,10 +378,10 @@ server <- function(input, output, session) {
   # ---- EXCEL: download template (static file from www/) ----
   output$xlsx_template_download <- downloadHandler(
     filename = function() {
-      "Net_Gain_Data_Template_v3.xlsx"
+      "BOAM_v2_Data_Template_v3.xlsx"
     },
     content = function(file) {
-      file.copy("www/Net_Gain_Data_Template_v3.xlsx", file)
+      file.copy("www/BOAM_v2_Data_Template_v3.xlsx", file)
     }
   )
 

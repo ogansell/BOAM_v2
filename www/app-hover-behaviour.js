@@ -17,11 +17,6 @@ $(function () {
     selected_confidence: 'Hover over text inserted here - 12',
     
     impact_area: 'The area supporting the Biodiversity Type and over which the Biodiversity Attribute will be impacted by the proposed activity',
-    impact_area_data_type: 'Indicate the way in which the Biodiversity Attribute was measured or estimated.',
-   impact_area_empirical_details: 'A brief description of the methods used to derive the Mean Attribute Measure Prior to Impact. This information contextualises the reliability of the attribute estimate.',
-    impact_area_modelled_details: 'A brief description of the methods used to derive the Mean Attribute Measure Prior to Impact. This information contextualises the reliability of the attribute estimate.',
-    impact_area_expert_details: 'A brief description of the methods used to derive the Mean Attribute Measure Prior to Impact. This information contextualises the reliability of the attribute estimate.',
-    impact_area_proxy_details: 'A brief description of the methods used to derive the Mean Attribute Measure Prior to Impact. This information contextualises the reliability of the attribute estimate.',
     mx_prior_impact_mean: 'Mean value of the Biodiversity Attribute before any  project impact occurs.',
     mx_prior_offset_mean: 'Mean value of the Biodiversity Attribute before any offset action occurs.',
     mx_prior_impact_sd: 'The standard deviation of the Mean Attribute Measure Prior to Impact.',

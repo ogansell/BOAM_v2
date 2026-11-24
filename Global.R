@@ -69,10 +69,8 @@ draft_fields <- c(
   "measurement_unit","benchmark_value","distribution",
   
   # Impact Area
-  "impact_area_unit","impact_area","impact_area_data_type",
-  "impact_area_empirical_details","impact_area_modelled_details",
-  "impact_area_expert_details","impact_area_proxy_details",
-  
+  "impact_area_unit","impact_area",
+
   # Prior Impact
   "mx_prior_impact_mean","mx_prior_impact_sd",
   "impact_sample_size_prior",   # Poisson

@@ -18,12 +18,7 @@ reset_project_calc_inputs <- function(session) {
   # --- Impact ---
   updateSelectInput( session, "impact_area_unit",       selected= "")
   updateNumericInput(session, "impact_area",            value   = "")
-  updateSelectInput( session, "impact_area_data_type",  selected= "")
-  updateTextAreaInput(session, "impact_area_empirical_details", value = "")
-  updateTextAreaInput(session, "impact_area_modelled_details",  value = "")
-  updateTextAreaInput(session, "impact_area_expert_details",    value = "")
-  updateTextAreaInput(session, "impact_area_proxy_details",     value = "")
-  
+
   # Prior impact measurement point
   updateSelectInput( session, "prior_impact_data_type",       selected = "")
   updateTextAreaInput(session, "prior_impact_empirical_details", value = "")
@@ -119,12 +114,7 @@ restore_inputs_from_list <- function(session, ins) {
   # --- Impact ---
   updateSelectInput( session, "impact_area_unit",       selected= getOr(ins, "impact_area_unit", "m"))
   updateNumericInput(session, "impact_area",            value   = getOr(ins, "impact_area", 0.35))
-  updateSelectInput( session, "impact_area_data_type",  selected= getOr(ins, "impact_area_data_type", "Empirical"))
-  updateTextAreaInput(session, "impact_area_empirical_details", value = getOr(ins, "impact_area_empirical_details", ""))
-  updateTextAreaInput(session, "impact_area_modelled_details",  value = getOr(ins, "impact_area_modelled_details", ""))
-  updateTextAreaInput(session, "impact_area_expert_details",    value = getOr(ins, "impact_area_expert_details", ""))
-  updateTextAreaInput(session, "impact_area_proxy_details",     value = getOr(ins, "impact_area_proxy_details", ""))
-  
+
   # Prior impact measurement point
   updateSelectInput( session, "prior_impact_data_type",         selected = getOr(ins, "prior_impact_data_type", ""))
   updateTextAreaInput(session, "prior_impact_empirical_details", value   = getOr(ins, "prior_impact_empirical_details", ""))

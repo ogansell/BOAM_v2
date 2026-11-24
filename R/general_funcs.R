@@ -25,6 +25,18 @@ restore_autosave_modal <- function(timestamp) {
   )
 }
 
+unsaved_edit_modal <- function() {
+  modalDialog(
+    title = "Discard unsaved changes?",
+    HTML("<p>The current record has unsaved changes. Editing a different record now will discard them.</p>"),
+    easyClose = FALSE,
+    footer = tagList(
+      actionButton("cancel_edit_switch", "Cancel", class = "btn btn-secondary"),
+      actionButton("confirm_edit_switch", "Discard & Continue", class = "btn btn-danger")
+    )
+  )
+}
+
 idle_modal <- function() {
   modalDialog(
     title = "Still there?",
@@ -67,13 +79,8 @@ print_saved_results <- function(df, title = "SAVED RESULTS TABLE") {
     "distribution" = "dist",
     "num_simulations" = "sims",
     # impact
-    "impact_area_unit" = "impU", 
+    "impact_area_unit" = "impU",
     "impact_area" = "impA",
-    "impact_area_data_type" = "impTyp",
-    "impact_area_empirical_details" = "impED",
-    "impact_area_modelled_details" = "impMD",
-    "impact_area_expert_details" = "impXD",
-    "impact_area_proxy_details" = "impPD",
     "mx_prior_impact_mean" = "ImpPriorM",
     "mx_prior_impact_sd" = "ImpPriorSD",
     "prior_impact_sd_data_type" = "ImpSDT",

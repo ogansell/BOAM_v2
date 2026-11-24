@@ -1,5 +1,5 @@
 ---
-title: "Net Gain Model Outputs"
+title: "BOAM v2 Model Outputs"
 output:
   pdf_document:
     latex_engine: xelatex
@@ -544,19 +544,8 @@ if (params$long_report) {
 
       impact_area_val <- combine_value_unit(get_field(row, "impact_area"), get_field(row, "impact_area_unit"))
       impact_area_rows <- data.frame(
-        Field = c("Impact Area", "Impact Area – Data Type", "Impact Area – Data Type Description"),
-        Value = c(
-          fallback_text(impact_area_val),
-          fallback_text(get_field(row, "impact_area_data_type")),
-          fallback_text(switch(
-            if (is.na(get_field(row, "impact_area_data_type"))) "" else get_field(row, "impact_area_data_type"),
-            "Empirical"       = get_field(row, "impact_area_empirical_details"),
-            "Modelled"        = get_field(row, "impact_area_modelled_details"),
-            "Expert elicited" = get_field(row, "impact_area_expert_details"),
-            "Proxy value"     = get_field(row, "impact_area_proxy_details"),
-            NA_character_
-          ))
-        ),
+        Field = "Impact Area",
+        Value = fallback_text(impact_area_val),
         stringsAsFactors = FALSE
       )
       pre_impact_rows <- measurement_point_rows(
