@@ -448,13 +448,16 @@ if (nrow(df_clean) == 0) {
   knitr::asis_output("\\textit{No biodiversity attributes have been added to this model.}\n")
 } else {
   # Attach the same Type/Component numbering used in Section 2, matched by
-  # Component name (compute_summary() itself groups by Component name alone).
+  # the (Type, Component) pair so same-named Components under different
+  # Types keep their own numbering instead of colliding.
   numbering_lookup <- structured_df |>
-    dplyr::distinct(biodiversity_component, .keep_all = TRUE) |>
-    dplyr::select(biodiversity_component, type_number, component_number)
+    dplyr::distinct(biodiversity_type, biodiversity_component, .keep_all = TRUE) |>
+    dplyr::select(biodiversity_type, biodiversity_component, type_number, component_number)
 
   df_clean <- df_clean |>
-    dplyr::left_join(numbering_lookup, by = c("Component" = "biodiversity_component")) |>
+    dplyr::left_join(numbering_lookup,
+                      by = c("Biodiversity_Type" = "biodiversity_type",
+                             "Component" = "biodiversity_component")) |>
     dplyr::mutate(across(where(is.character), esc_latex))
 
   # Shade whole Type groups (not alternating rows) so every component

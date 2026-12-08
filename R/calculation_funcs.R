@@ -294,16 +294,16 @@ compute_summary <- function(df, draw_store = NULL) {
   # Add original row indices to df for draw_store lookup
   df$.row_idx <- seq_len(nrow(df))
 
-  components <- unique(df$biodiversity_component)
-  out_list <- vector("list", length(components))
+  # Group by the (Type, Component) pair, not Component alone, so that two
+  # components sharing a name under different Types stay distinct rows.
+  group_key <- paste(df$biodiversity_type, df$biodiversity_component, sep = "\u0001")
+  groups <- unique(group_key)
+  out_list <- vector("list", length(groups))
 
-  for (ci in seq_along(components)) {
-    comp <- components[ci]
-    rows <- df[df$biodiversity_component == comp, , drop = FALSE]
+  for (ci in seq_along(groups)) {
+    rows <- df[group_key == groups[ci], , drop = FALSE]
+    comp <- rows$biodiversity_component[1]
     row_indices <- rows$.row_idx
-    # First-seen Type for this Component name (compute_summary groups by
-    # Component name alone, so this mirrors that same conflation if a
-    # Component name were ever reused across two different Types)
     comp_type <- rows$biodiversity_type[1]
 
     # Check if ALL rows in this component have draws
