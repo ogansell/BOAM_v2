@@ -132,30 +132,6 @@ simulate_impact_scores <- function(input, confidence_levels) {
   n_sims <- 10000
   dist <- input$distribution
 
-  # ── Helper: draw n samples from the selected distribution ──────────────────
-  # For Poisson:        user supplies mean (λ) + sample_size (n).
-  #                     MoM: population SD = √λ; uncertainty of estimate = √λ/√n.
-  #                     We simulate count data then normalise.
-  # For Neg-Binomial:   user supplies mean (μ) + size/dispersion (k).
-  #                     MoM: var = μ + μ²/k  →  SD = √(μ + μ²/k).
-  #                     We use rnbinom(mu, size = k).
-  # For Normal (default): mean + SD supplied directly.
-  draw_samples <- function(mean_val, sd_or_size, is_poisson_n = FALSE) {
-    if (dist == "Poisson") {
-      lambda <- max(mean_val, 0.001)   # λ must be > 0
-      n      <- max(sd_or_size, 1)     # sample size
-      # Simulate counts; sampling distribution of the mean ~ Poisson(λ)/n
-      rpois(n_sims, lambda = lambda)
-    } else if (dist == "Negative Binomial") {
-      mu <- max(mean_val, 0.001)
-      k  <- max(sd_or_size, 0.001)    # size / dispersion parameter
-      rnbinom(n_sims, size = k, mu = mu)
-    } else {
-      # Normal (default)
-      rnorm(n_sims, mean = mean_val, sd = sd_or_size)
-    }
-  }
-
   # ── Resolve mean + SD (direct entry OR SHELF derivation) ───────────────────
   prior_impact_params <- resolve_mean_sd(
     input$prior_impact_data_type,
@@ -207,11 +183,12 @@ simulate_impact_scores <- function(input, confidence_levels) {
                        else input$mx_post_offset_var
 
   # ── Simulate attribute-level values ────────────────────────────────────────
-  # draw_samples uses `dist` from outer scope; override locally for expert points
   draw_samples_eff <- function(eff_d, mean_val, sec_val) {
     if (eff_d == "Poisson") {
       lambda <- max(mean_val, 0.001); n <- max(sec_val, 1)
-      rpois(n_sims, lambda = lambda)
+      # Simulate the total count over n observations, then divide by n to
+      # recover the mean estimate (preserves mean = lambda, SD = sqrt(lambda)/sqrt(n)).
+      rpois(n_sims, lambda = lambda * n) / n
     } else if (eff_d == "Negative Binomial") {
       mu  <- max(mean_val, 0.001)
       var <- max(sec_val, mu + 0.001)          # variance must exceed mean
@@ -226,13 +203,6 @@ simulate_impact_scores <- function(input, confidence_levels) {
   mx_post_impact  <- draw_samples_eff(eff_dist_post_impact,   post_impact_params$mean,   post_impact_sec)
   mx_prior_offset <- draw_samples_eff(eff_dist_prior_offset,  prior_offset_params$mean,  prior_offset_sec)
   mx_post_offset  <- draw_samples_eff(eff_dist_post_offset,   post_offset_params$mean,   post_offset_sec)
-
-  # For Poisson: the draws are counts; adjust by sample size to get mean estimate.
-  # Only apply for points that are actually using Poisson (not expert-elicited overrides).
-  if (eff_dist_prior_impact  == "Poisson") mx_prior_impact <- mx_prior_impact / max(input$impact_sample_size_prior, 1)
-  if (eff_dist_post_impact   == "Poisson") mx_post_impact  <- mx_post_impact  / max(input$impact_sample_size_post,  1)
-  if (eff_dist_prior_offset  == "Poisson") mx_prior_offset <- mx_prior_offset / max(input$offset_sample_size_prior, 1)
-  if (eff_dist_post_offset   == "Poisson") mx_post_offset  <- mx_post_offset  / max(input$offset_sample_size_post,  1)
 
   # Calculate raw changes
   raw_impact_change <- mx_post_impact - mx_prior_impact
