@@ -189,7 +189,7 @@ ui <- fluidPage(
                         <p>This model evaluates offset proposals for ecological equivalence and net gain across biodiversity type,
                         amount, and time, based on user inputs, and can be used to simulate numerous biodiversity offset scenarios to compare predicted outcomes.</p>
 
-                        <p>This model (BOAM v2) is based on the biodiversity offset accounting model (BOAM, Maseyk 2016^)
+                        <p>This model (BOAM-2G) is based on the biodiversity offset accounting model (BOAM, Maseyk 2016^)
                         and retains the hierarchical, relatively disaggregated structure (Figure 1) and use of 
                         Net Present Biodiversity Value (NPBV) to indicate predicated outcomes from offset proposals, 
                         coupled with prediction intervals to describe certainty associated with the model outputs.</p>
@@ -327,7 +327,7 @@ ui <- fluidPage(
 
                       tags$h4("For further information and assistance:"),
                       
-                      tags$p("For further information on BOAM v2 see:
+                      tags$p("For further information on BOAM-2G see:
                             [ms in development – to add reference when available]"),
                       
                       tags$p("^For further information on the biodiversity offsetting accounting model see:
@@ -348,7 +348,7 @@ ui <- fluidPage(
                       h4("Important First Steps"),
                       tags$ol(
                         tags$li("Read the ", tags$strong("About"), " tab."),
-                        tags$li("Read the ", tags$strong("BOAM v2 Model Principles"), " tab."),
+                        tags$li("Read the ", tags$strong("BOAM-2G Model Principles"), " tab."),
                         tags$li("Choose your method for data entry (Options A or B below).")
                       ),
                       
@@ -397,14 +397,14 @@ ui <- fluidPage(
                       tags$hr()
                     )
                   ),
-                  # * BOAM v2 Model Principles ──────────────────────────────────────────
+                  # * BOAM-2G Model Principles ──────────────────────────────────────────
                   tabPanel(
-                    "BOAM v2 Model Principles",
+                    "BOAM-2G Model Principles",
                     div(
                       class = "form-section",
                       style = "max-width: 900px; margin: 0 auto;",
                       p("The purpose of these principles is to reinforce the protocols and standards that accompany the 
-                        Biodiversity Offsets Accounting Model and to further inform good practice use of BOAM v2.
+                        Biodiversity Offsets Accounting Model and to further inform good practice use of BOAM-2G.
                         Deviating from these principles risks inappropriate use of the model and undermining the credibility of any offset proposal."),
                       tags$table(
                         class = "table table-bordered",

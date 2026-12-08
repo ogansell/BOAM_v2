@@ -409,10 +409,10 @@ server <- function(input, output, session) {
   # ---- EXCEL: download template (static file from www/) ----
   output$xlsx_template_download <- downloadHandler(
     filename = function() {
-      "BOAM_v2_Data_Template_v3.xlsx"
+      "BOAM-2G_Data_Template_v3.xlsx"
     },
     content = function(file) {
-      file.copy("www/BOAM_v2_Data_Template_v3.xlsx", file)
+      file.copy("www/BOAM-2G_Data_Template_v3.xlsx", file)
     }
   )
 

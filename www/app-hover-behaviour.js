@@ -144,13 +144,13 @@ Any residual adverse effects that are proposed for compensation measures should 
   //---------------------------------------------------------------------------
   // SCROLL HANDLERS
   //---------------------------------------------------------------------------
-  Shiny.addCustomMessageHandler('scrollToBottom', function () {
+  Shiny.addCustomMessageHandler('scrollToBottom', function (msg) {
     setTimeout(() => {
       window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
     }, 300);
   });
 
-  Shiny.addCustomMessageHandler('scrollToTop', function () {
+  Shiny.addCustomMessageHandler('scrollToTop', function (msg) {
     setTimeout(() => {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }, 300);

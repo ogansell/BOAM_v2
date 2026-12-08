@@ -1,5 +1,5 @@
 ---
-title: "BOAM v2 Model Outputs"
+title: "BOAM-2G Model Outputs"
 output:
   pdf_document:
     latex_engine: xelatex
