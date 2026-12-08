@@ -33,8 +33,17 @@ server <- function(input, output, session) {
   table_refresh <- reactiveVal(0)      # bumped to force a saved_table redraw with no state change
   
   # * SHELF live-derived displays -----------------------------------------------
-  # Helper: render derived mean+SD from SHELF inputs in real time
-  render_shelf_display <- function(p_low_id, p50_id, p_high_id, ci_id) {
+  # Fit sum-of-squared quantile error above this is flagged as a poor fit —
+  # calibrated against well-converging fits (typically <= 0.0025) vs. clearly
+  # inconsistent percentile/bound combinations (0.1+).
+  SHELF_POOR_FIT_SSQ <- 0.01
+
+  # Helper: render the live-fitted distribution (family, mean/SD, fit warning)
+  # from SHELF inputs as the user types. Uses the same shelf_fit()/
+  # shelf_resolve_family() path as the actual simulation, so this preview
+  # never disagrees with what "Run Simulations" will use.
+  render_shelf_display <- function(p_low_id, p50_id, p_high_id, ci_id,
+                                   lower_id, upper_id, dist_id) {
     renderUI({
       p_low  <- input[[p_low_id]]
       p50    <- input[[p50_id]]
@@ -42,25 +51,47 @@ server <- function(input, output, session) {
       ci     <- input[[ci_id]]
       if (any(is.null(c(p_low, p50, p_high, ci))) ||
           any(is.na(c(p_low, p50, p_high)))) {
-        return(tags$em(style="color:#999;font-size:0.82em;", "Enter all three percentiles to see derived values."))
+        return(tags$em(style="color:#999;font-size:0.82em;", "Enter all three percentiles to see the fitted distribution."))
       }
-      res <- tryCatch(shelf_to_mean_sd(p_low, p50, p_high, ci), error = function(e) NULL)
-      if (is.null(res)) return(NULL)
+
+      shelf <- tryCatch(
+        shelf_fit(p_low, p50, p_high, ci, input[[lower_id]], input[[upper_id]]),
+        error = function(e) NULL
+      )
+      if (is.null(shelf)) {
+        return(tags$em(style="color:#c62828;font-size:0.82em;",
+                       "Could not fit a distribution to these values — check P_low < Median < P_high and that the plausible minimum is below P_low."))
+      }
+
+      resolved <- shelf_resolve_family(shelf, input[[dist_id]])
+      family_label <- c(normal="Normal", lognormal="Log-normal", gamma="Gamma", beta="Beta")[[resolved$family]]
+      override_note <- if (resolved$overridden) " (overridden)" else " (best fitting)"
+
+      draws    <- SHELF::sampleFit(shelf$fit, n = 2000)[, resolved$family]
+      mean_est <- mean(draws)
+      sd_est   <- sd(draws)
+
+      ssq <- suppressWarnings(as.numeric(shelf$fit$ssq[1, resolved$family]))
+      poor_fit <- !is.na(ssq) && ssq > SHELF_POOR_FIT_SSQ
+
       tags$div(
         style = "background:#fffde7;border:1px solid #f9a825;border-radius:3px;padding:6px 10px;font-size:0.83em;",
         HTML(sprintf(
-          "<strong>Derived:</strong> &nbsp; Mean = <strong>%.3f</strong> &nbsp;|&nbsp; SD = <strong>%.3f</strong> &nbsp;
-           <span style='color:#777;'>(CI level: %s%%)</span>",
-          res$mean, res$sd, round(as.numeric(ci) * 100)
-        ))
+          "<strong>Fitted distribution:</strong> %s%s &nbsp; Mean &asymp; <strong>%.3f</strong> &nbsp;|&nbsp; SD &asymp; <strong>%.3f</strong>",
+          family_label, override_note, mean_est, sd_est
+        )),
+        if (poor_fit) tags$div(
+          style = "color:#c62828;margin-top:4px;",
+          "⚠ This distribution doesn't closely match the entered percentiles — consider reviewing the plausible bounds, or P_low/Median/P_high."
+        )
       )
     })
   }
 
-  output$prior_impact_shelf_derived  <- render_shelf_display("prior_impact_p_low",  "prior_impact_p50",  "prior_impact_p_high",  "prior_impact_ci_level")
-  output$post_impact_shelf_derived   <- render_shelf_display("post_impact_p_low",   "post_impact_p50",   "post_impact_p_high",   "post_impact_ci_level")
-  output$prior_offset_shelf_derived  <- render_shelf_display("prior_offset_p_low",  "prior_offset_p50",  "prior_offset_p_high",  "prior_offset_ci_level")
-  output$post_offset_shelf_derived   <- render_shelf_display("post_offset_p_low",   "post_offset_p50",   "post_offset_p_high",   "post_offset_ci_level")
+  output$prior_impact_shelf_derived  <- render_shelf_display("prior_impact_p_low",  "prior_impact_p50",  "prior_impact_p_high",  "prior_impact_ci_level", "prior_impact_shelf_lower", "prior_impact_shelf_upper", "prior_impact_shelf_dist")
+  output$post_impact_shelf_derived   <- render_shelf_display("post_impact_p_low",   "post_impact_p50",   "post_impact_p_high",   "post_impact_ci_level", "post_impact_shelf_lower", "post_impact_shelf_upper", "post_impact_shelf_dist")
+  output$prior_offset_shelf_derived  <- render_shelf_display("prior_offset_p_low",  "prior_offset_p50",  "prior_offset_p_high",  "prior_offset_ci_level", "prior_offset_shelf_lower", "prior_offset_shelf_upper", "prior_offset_shelf_dist")
+  output$post_offset_shelf_derived   <- render_shelf_display("post_offset_p_low",   "post_offset_p50",   "post_offset_p_high",   "post_offset_ci_level", "post_offset_shelf_lower", "post_offset_shelf_upper", "post_offset_shelf_dist")
 
   # New report confirm modal
   observeEvent(input$new_report_btn, {                                       

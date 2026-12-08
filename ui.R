@@ -603,11 +603,11 @@ ui <- fluidPage(
                                            tags$p(style="font-weight:600;margin-bottom:4px;font-size:0.9em;",
                                                   HTML("&#128101; SHELF Elicitation &mdash; <em>Prior to Impact</em>")),
                                            tags$p(style="font-size:0.82em;color:#555;margin-bottom:8px;",
-                                                  "Enter the expert plausible range as percentiles. Mean and SD are derived automatically."),
+                                                  "Enter the expert plausible range as percentiles. A distribution is fitted automatically to these percentiles and the plausible bounds below."),
                                            fluidRow(
-                                             column(4, numericInput("prior_impact_p_low",  HTML("Lower bound <small>(P5 or P25)</small>"),  value=NULL, width="100%")),
+                                             column(4, numericInput("prior_impact_p_low",  HTML("P_low <small>(e.g. P5 or P25)</small>"),  value=NULL, width="100%")),
                                              column(4, numericInput("prior_impact_p50",    HTML("Median <small>(P50)</small>"),             value=NULL, width="100%")),
-                                             column(4, numericInput("prior_impact_p_high", HTML("Upper bound <small>(P95 or P75)</small>"), value=NULL, width="100%"))
+                                             column(4, numericInput("prior_impact_p_high", HTML("P_high <small>(e.g. P95 or P75)</small>"), value=NULL, width="100%"))
                                            ),
                                            fluidRow(
                                              column(6, selectInput("prior_impact_ci_level",
@@ -616,6 +616,13 @@ ui <- fluidPage(
                                                                    selected="0.90", width="100%")),
                                              column(6, textAreaInput("prior_impact_expert_affiliations","Expert(s) and affiliations:",
                                                                      placeholder="List names & organisations", width="100%", rows=2))
+                                           ),
+                                           fluidRow(
+                                             column(4, numericInput("prior_impact_shelf_lower", HTML("Plausible minimum <small>(hard floor, e.g. 0)</small>"), value=0, width="100%")),
+                                             column(4, numericInput("prior_impact_shelf_upper", HTML("Plausible maximum <small>(optional)</small>"), value=NULL, width="100%")),
+                                             column(4, selectInput("prior_impact_shelf_dist", HTML("Fitted distribution <small>(override)</small>"),
+                                                                   choices=c("Best fitting"="","Normal"="Normal","Log-normal"="Log-normal","Gamma"="Gamma","Beta"="Beta"),
+                                                                   selected="", width="100%"))
                                            ),
                                            div(style="margin-top:4px;", uiOutput("prior_impact_shelf_derived"))
                                          )
@@ -671,11 +678,11 @@ ui <- fluidPage(
                                            tags$p(style="font-weight:600;margin-bottom:4px;font-size:0.9em;",
                                                   HTML("&#128101; SHELF Elicitation &mdash; <em>Post Impact</em>")),
                                            tags$p(style="font-size:0.82em;color:#555;margin-bottom:8px;",
-                                                  "Enter the expert plausible range as percentiles. Mean and SD are derived automatically."),
+                                                  "Enter the expert plausible range as percentiles. A distribution is fitted automatically to these percentiles and the plausible bounds below."),
                                            fluidRow(
-                                             column(4, numericInput("post_impact_p_low",  HTML("Lower bound <small>(P5 or P25)</small>"),  value=NULL, width="100%")),
+                                             column(4, numericInput("post_impact_p_low",  HTML("P_low <small>(e.g. P5 or P25)</small>"),  value=NULL, width="100%")),
                                              column(4, numericInput("post_impact_p50",    HTML("Median <small>(P50)</small>"),             value=NULL, width="100%")),
-                                             column(4, numericInput("post_impact_p_high", HTML("Upper bound <small>(P95 or P75)</small>"), value=NULL, width="100%"))
+                                             column(4, numericInput("post_impact_p_high", HTML("P_high <small>(e.g. P95 or P75)</small>"), value=NULL, width="100%"))
                                            ),
                                            fluidRow(
                                              column(6, selectInput("post_impact_ci_level",
@@ -684,6 +691,13 @@ ui <- fluidPage(
                                                                    selected="0.90", width="100%")),
                                              column(6, textAreaInput("post_impact_expert_affiliations","Expert(s) and affiliations:",
                                                                      placeholder="List names & organisations", width="100%", rows=2))
+                                           ),
+                                           fluidRow(
+                                             column(4, numericInput("post_impact_shelf_lower", HTML("Plausible minimum <small>(hard floor, e.g. 0)</small>"), value=0, width="100%")),
+                                             column(4, numericInput("post_impact_shelf_upper", HTML("Plausible maximum <small>(optional)</small>"), value=NULL, width="100%")),
+                                             column(4, selectInput("post_impact_shelf_dist", HTML("Fitted distribution <small>(override)</small>"),
+                                                                   choices=c("Best fitting"="","Normal"="Normal","Log-normal"="Log-normal","Gamma"="Gamma","Beta"="Beta"),
+                                                                   selected="", width="100%"))
                                            ),
                                            div(style="margin-top:4px;", uiOutput("post_impact_shelf_derived"))
                                          )
@@ -747,11 +761,11 @@ ui <- fluidPage(
                                            tags$p(style="font-weight:600;margin-bottom:4px;font-size:0.9em;",
                                                   HTML("&#128101; SHELF Elicitation &mdash; <em>Prior to Offset</em>")),
                                            tags$p(style="font-size:0.82em;color:#555;margin-bottom:8px;",
-                                                  "Enter the expert plausible range as percentiles. Mean and SD are derived automatically."),
+                                                  "Enter the expert plausible range as percentiles. A distribution is fitted automatically to these percentiles and the plausible bounds below."),
                                            fluidRow(
-                                             column(4, numericInput("prior_offset_p_low",  HTML("Lower bound <small>(P5 or P25)</small>"),  value=NULL, width="100%")),
+                                             column(4, numericInput("prior_offset_p_low",  HTML("P_low <small>(e.g. P5 or P25)</small>"),  value=NULL, width="100%")),
                                              column(4, numericInput("prior_offset_p50",    HTML("Median <small>(P50)</small>"),             value=NULL, width="100%")),
-                                             column(4, numericInput("prior_offset_p_high", HTML("Upper bound <small>(P95 or P75)</small>"), value=NULL, width="100%"))
+                                             column(4, numericInput("prior_offset_p_high", HTML("P_high <small>(e.g. P95 or P75)</small>"), value=NULL, width="100%"))
                                            ),
                                            fluidRow(
                                              column(6, selectInput("prior_offset_ci_level",
@@ -760,6 +774,13 @@ ui <- fluidPage(
                                                                    selected="0.90", width="100%")),
                                              column(6, textAreaInput("prior_offset_expert_affiliations","Expert(s) and affiliations:",
                                                                      placeholder="List names & organisations", width="100%", rows=2))
+                                           ),
+                                           fluidRow(
+                                             column(4, numericInput("prior_offset_shelf_lower", HTML("Plausible minimum <small>(hard floor, e.g. 0)</small>"), value=0, width="100%")),
+                                             column(4, numericInput("prior_offset_shelf_upper", HTML("Plausible maximum <small>(optional)</small>"), value=NULL, width="100%")),
+                                             column(4, selectInput("prior_offset_shelf_dist", HTML("Fitted distribution <small>(override)</small>"),
+                                                                   choices=c("Best fitting"="","Normal"="Normal","Log-normal"="Log-normal","Gamma"="Gamma","Beta"="Beta"),
+                                                                   selected="", width="100%"))
                                            ),
                                            div(style="margin-top:4px;", uiOutput("prior_offset_shelf_derived"))
                                          )
@@ -815,11 +836,11 @@ ui <- fluidPage(
                                            tags$p(style="font-weight:600;margin-bottom:4px;font-size:0.9em;",
                                                   HTML("&#128101; SHELF Elicitation &mdash; <em>Post Offset</em>")),
                                            tags$p(style="font-size:0.82em;color:#555;margin-bottom:8px;",
-                                                  "Enter the expert plausible range as percentiles. Mean and SD are derived automatically."),
+                                                  "Enter the expert plausible range as percentiles. A distribution is fitted automatically to these percentiles and the plausible bounds below."),
                                            fluidRow(
-                                             column(4, numericInput("post_offset_p_low",  HTML("Lower bound <small>(P5 or P25)</small>"),  value=NULL, width="100%")),
+                                             column(4, numericInput("post_offset_p_low",  HTML("P_low <small>(e.g. P5 or P25)</small>"),  value=NULL, width="100%")),
                                              column(4, numericInput("post_offset_p50",    HTML("Median <small>(P50)</small>"),             value=NULL, width="100%")),
-                                             column(4, numericInput("post_offset_p_high", HTML("Upper bound <small>(P95 or P75)</small>"), value=NULL, width="100%"))
+                                             column(4, numericInput("post_offset_p_high", HTML("P_high <small>(e.g. P95 or P75)</small>"), value=NULL, width="100%"))
                                            ),
                                            fluidRow(
                                              column(6, selectInput("post_offset_ci_level",
@@ -828,6 +849,13 @@ ui <- fluidPage(
                                                                    selected="0.90", width="100%")),
                                              column(6, textAreaInput("post_offset_expert_affiliations","Expert(s) and affiliations:",
                                                                      placeholder="List names & organisations", width="100%", rows=2))
+                                           ),
+                                           fluidRow(
+                                             column(4, numericInput("post_offset_shelf_lower", HTML("Plausible minimum <small>(hard floor, e.g. 0)</small>"), value=0, width="100%")),
+                                             column(4, numericInput("post_offset_shelf_upper", HTML("Plausible maximum <small>(optional)</small>"), value=NULL, width="100%")),
+                                             column(4, selectInput("post_offset_shelf_dist", HTML("Fitted distribution <small>(override)</small>"),
+                                                                   choices=c("Best fitting"="","Normal"="Normal","Log-normal"="Log-normal","Gamma"="Gamma","Beta"="Beta"),
+                                                                   selected="", width="100%"))
                                            ),
                                            div(style="margin-top:4px;", uiOutput("post_offset_shelf_derived"))
                                          )

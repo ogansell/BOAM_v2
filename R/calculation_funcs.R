@@ -1,28 +1,82 @@
 
 
-# ── SHELF: convert expert percentiles to mean + SD ──────────────────────────
-# p_low, p50, p_high: the three elicited percentiles
-# ci_level: the probability mass between p_low and p_high (e.g. 0.90 for P5-P95)
-# Returns list(mean, sd) using:
-#   mean = p50  (median as central estimate)
-#   sd   = (p_high - p_low) / (2 * qnorm((1 + ci_level) / 2))
-shelf_to_mean_sd <- function(p_low, p50, p_high, ci_level = 0.90) {
-  ci_level <- as.numeric(ci_level)
-  z <- qnorm((1 + ci_level) / 2)
-  sd_est <- (p_high - p_low) / (2 * z)
-  list(mean = p50, sd = max(sd_est, 1e-6))  # guard against zero/negative SD
+# ── SHELF: fit candidate distributions to expert percentiles ────────────────
+# Uses the SHELF package's fitdist() to least-squares-fit several parametric
+# families to the three elicited percentiles, rather than forcing a symmetric
+# Normal — this preserves genuine skew in the expert's stated range. Families
+# are restricted to the four that cover BOAM's realistic attribute types:
+# unbounded (Normal), right-skewed positive (Log-normal, Gamma), and
+# proportions bounded on both sides (Beta, needs both bounds to be finite).
+SHELF_FAMILIES <- c("normal", "lognormal", "gamma", "beta")
+
+# Returns list(fit = <SHELF fit object>, eligible = <family names available
+# given the bounds>, best_family = <lowest sum-of-squares family>), or NULL
+# if no fit could be obtained at all (e.g. non-increasing percentiles).
+shelf_fit <- function(p_low, p50, p_high, ci_level, lower = 0, upper = Inf) {
+  ci <- as.numeric(ci_level)
+  probs <- c((1 - ci) / 2, 0.5, (1 + ci) / 2)
+  vals  <- c(p_low, p50, p_high)
+  lower <- if (is.null(lower) || is.na(lower)) -Inf else lower
+  upper <- if (is.null(upper) || is.na(upper)) Inf  else upper
+
+  try_fit <- function(lo) tryCatch(
+    SHELF::fitdist(vals = vals, probs = probs, lower = lo, upper = upper),
+    error = function(e) NULL
+  )
+
+  fit <- try_fit(lower)
+  # SHELF's optimiser can fail when an elicited percentile sits exactly on the
+  # bound (e.g. P_low = 0 with a Plausible minimum of 0, a common ecological
+  # case) — nudge the bound off it rather than losing the whole fit.
+  if (is.null(fit) && is.finite(lower)) {
+    fit <- try_fit(lower - max(abs(lower), 1) * 1e-6)
+  }
+  if (is.null(fit)) return(NULL)
+
+  ssq <- fit$ssq[1, SHELF_FAMILIES, drop = FALSE]
+  eligible <- SHELF_FAMILIES[!is.na(as.numeric(ssq[1, ]))]
+  if (length(eligible) == 0) return(NULL)
+  best <- eligible[which.min(as.numeric(ssq[1, eligible]))]
+
+  list(fit = fit, eligible = eligible, best_family = best)
 }
 
-# ── Resolve mean + SD for one measurement point ─────────────────────────────
-# If data_type == "Expert elicited", derive from SHELF inputs;
-# otherwise use the directly entered mean/sd values.
-resolve_mean_sd <- function(data_type, direct_mean, direct_sd,
-                             p_low, p50, p_high, ci_level) {
-  if (!is.null(data_type) && data_type == "Expert elicited") {
-    shelf_to_mean_sd(p_low, p50, p_high, ci_level)
+# Resolve which family to actually sample from: the user's override if they
+# picked one and it is eligible for these bounds, otherwise the best fit.
+# `override` is "" ("Best fitting") or one of "Normal"/"Log-normal"/"Gamma"/
+# "Beta" (the UI labels); returns the lowercase SHELF column name to sample.
+shelf_resolve_family <- function(shelf, override) {
+  override_key <- if (is.null(override) || !nzchar(trimws(override))) {
+    ""
   } else {
-    list(mean = direct_mean, sd = direct_sd)
+    tolower(gsub("-", "", trimws(override)))
   }
+  if (nzchar(override_key) && override_key %in% shelf$eligible) {
+    list(family = override_key, overridden = TRUE)
+  } else {
+    list(family = shelf$best_family, overridden = FALSE)
+  }
+}
+
+# Pre-flight checks for one Expert-elicited measurement point, returning a
+# character vector of human-readable error messages (empty if OK, or if the
+# point isn't Expert-elicited / isn't fully filled in yet).
+shelf_ordering_errors <- function(data_type, p_low, p50, p_high, shelf_lower, label) {
+  if (is.null(data_type) || data_type != "Expert elicited") return(character())
+  p_low  <- suppressWarnings(as.numeric(p_low))
+  p50    <- suppressWarnings(as.numeric(p50))
+  p_high <- suppressWarnings(as.numeric(p_high))
+  if (any(is.na(c(p_low, p50, p_high)))) return(character())
+
+  errs <- character()
+  if (!(p_low < p50 && p50 < p_high)) {
+    errs <- c(errs, paste0(label, ": P_low, Median and P_high must be in strictly increasing order."))
+  }
+  lower <- suppressWarnings(as.numeric(shelf_lower))
+  if (!is.na(lower) && lower >= p_low) {
+    errs <- c(errs, paste0(label, ": Plausible minimum must be strictly less than P_low."))
+  }
+  errs
 }
 
 validate_and_run_simulation <- function(input, results, numeric_ids, session, confidence_levels) {
@@ -93,6 +147,34 @@ validate_and_run_simulation <- function(input, results, numeric_ids, session, co
     return(FALSE)  # stop calculation
   }
 
+  # Expert-elicited points feed straight into SHELF::fitdist(), which
+  # requires P_low < Median < P_high and a Plausible minimum strictly below
+  # P_low — check these up front with a clear message instead of letting
+  # the fit fail silently later.
+  shelf_errors <- c(
+    shelf_ordering_errors(input$prior_impact_data_type, input$prior_impact_p_low,
+                          input$prior_impact_p50, input$prior_impact_p_high,
+                          input$prior_impact_shelf_lower, "Prior Impact"),
+    shelf_ordering_errors(input$post_impact_data_type, input$post_impact_p_low,
+                          input$post_impact_p50, input$post_impact_p_high,
+                          input$post_impact_shelf_lower, "Post Impact"),
+    shelf_ordering_errors(input$prior_offset_data_type, input$prior_offset_p_low,
+                          input$prior_offset_p50, input$prior_offset_p_high,
+                          input$prior_offset_shelf_lower, "Prior Offset"),
+    shelf_ordering_errors(input$post_offset_data_type, input$post_offset_p_low,
+                          input$post_offset_p50, input$post_offset_p_high,
+                          input$post_offset_shelf_lower, "Post Offset")
+  )
+
+  if (length(shelf_errors) > 0) {
+    showModal(modalDialog(
+      title = "Invalid expert elicitation inputs",
+      tags$ul(lapply(shelf_errors, tags$li)),
+      easyClose = TRUE
+    ))
+    return(FALSE)
+  }
+
   # If we reach here → all inputs valid
   sim_results <- simulate_impact_scores(input, confidence_levels)
 
@@ -132,64 +214,31 @@ simulate_impact_scores <- function(input, confidence_levels) {
   n_sims <- 10000
   dist <- input$distribution
 
-  # ── Resolve mean + SD (direct entry OR SHELF derivation) ───────────────────
-  prior_impact_params <- resolve_mean_sd(
-    input$prior_impact_data_type,
-    input$mx_prior_impact_mean, input$mx_prior_impact_sd,
-    input$prior_impact_p_low, input$prior_impact_p50, input$prior_impact_p_high,
-    input$prior_impact_ci_level
-  )
-  post_impact_params <- resolve_mean_sd(
-    input$post_impact_data_type,
-    input$mx_post_impact_mean, input$mx_post_impact_sd,
-    input$post_impact_p_low, input$post_impact_p50, input$post_impact_p_high,
-    input$post_impact_ci_level
-  )
-  prior_offset_params <- resolve_mean_sd(
-    input$prior_offset_data_type,
-    input$mx_prior_offset_mean, input$mx_prior_offset_sd,
-    input$prior_offset_p_low, input$prior_offset_p50, input$prior_offset_p_high,
-    input$prior_offset_ci_level
-  )
-  post_offset_params <- resolve_mean_sd(
-    input$post_offset_data_type,
-    input$mx_post_offset_mean, input$mx_post_offset_sd,
-    input$post_offset_p_low, input$post_offset_p50, input$post_offset_p_high,
-    input$post_offset_ci_level
-  )
-
-  # ── Pull distribution-specific secondary parameters ────────────────────────
-  # For Poisson/NegBin we still need the secondary param (n or k).
-  # For expert-elicited points we treat as Normal using SHELF-derived mean+SD.
-  eff_dist_prior_impact  <- if (!is.null(input$prior_impact_data_type)  && input$prior_impact_data_type  == "Expert elicited") "Normal" else dist
-  eff_dist_post_impact   <- if (!is.null(input$post_impact_data_type)   && input$post_impact_data_type   == "Expert elicited") "Normal" else dist
-  eff_dist_prior_offset  <- if (!is.null(input$prior_offset_data_type)  && input$prior_offset_data_type  == "Expert elicited") "Normal" else dist
-  eff_dist_post_offset   <- if (!is.null(input$post_offset_data_type)   && input$post_offset_data_type   == "Expert elicited") "Normal" else dist
-
-  prior_impact_sec  <- if (eff_dist_prior_impact  == "Normal") prior_impact_params$sd
-                       else if (eff_dist_prior_impact  == "Poisson") input$impact_sample_size_prior
-                       else input$mx_prior_impact_var   # variance; k derived in draw_samples_eff
-
-  post_impact_sec   <- if (eff_dist_post_impact   == "Normal") post_impact_params$sd
-                       else if (eff_dist_post_impact   == "Poisson") input$impact_sample_size_post
-                       else input$mx_post_impact_var
-
-  prior_offset_sec  <- if (eff_dist_prior_offset  == "Normal") prior_offset_params$sd
-                       else if (eff_dist_prior_offset  == "Poisson") input$offset_sample_size_prior
-                       else input$mx_prior_offset_var
-
-  post_offset_sec   <- if (eff_dist_post_offset   == "Normal") post_offset_params$sd
-                       else if (eff_dist_post_offset   == "Poisson") input$offset_sample_size_post
-                       else input$mx_post_offset_var
-
-  # ── Simulate attribute-level values ────────────────────────────────────────
-  draw_samples_eff <- function(eff_d, mean_val, sec_val) {
-    if (eff_d == "Poisson") {
+  # ── Draw n_sims samples for one measurement point ──────────────────────────
+  # Expert-elicited points are fit with SHELF::fitdist() against the elicited
+  # percentiles and sampled from the best (or user-overridden) parametric
+  # family — this preserves genuine skew instead of forcing a symmetric
+  # Normal. All other data types use the globally selected distribution.
+  # Falls back to the old symmetric-Normal MoM approximation only if SHELF
+  # can't fit at all (e.g. non-increasing percentiles slipping past validation).
+  draw_point <- function(data_type, mean_val, sec_val,
+                         p_low, p50, p_high, ci_level,
+                         shelf_lower, shelf_upper, shelf_override) {
+    if (!is.null(data_type) && data_type == "Expert elicited") {
+      shelf <- shelf_fit(p_low, p50, p_high, ci_level, shelf_lower, shelf_upper)
+      if (is.null(shelf)) {
+        ci <- as.numeric(ci_level)
+        sd_est <- max((p_high - p_low) / (2 * qnorm((1 + ci) / 2)), 1e-6)
+        return(rnorm(n_sims, mean = p50, sd = sd_est))
+      }
+      resolved <- shelf_resolve_family(shelf, shelf_override)
+      SHELF::sampleFit(shelf$fit, n = n_sims)[, resolved$family]
+    } else if (dist == "Poisson") {
       lambda <- max(mean_val, 0.001); n <- max(sec_val, 1)
       # Simulate the total count over n observations, then divide by n to
       # recover the mean estimate (preserves mean = lambda, SD = sqrt(lambda)/sqrt(n)).
       rpois(n_sims, lambda = lambda * n) / n
-    } else if (eff_d == "Negative Binomial") {
+    } else if (dist == "Negative Binomial") {
       mu  <- max(mean_val, 0.001)
       var <- max(sec_val, mu + 0.001)          # variance must exceed mean
       k   <- mu^2 / (var - mu)                 # MoM: k = mu^2 / (s^2 - mu)
@@ -199,10 +248,37 @@ simulate_impact_scores <- function(input, confidence_levels) {
     }
   }
 
-  mx_prior_impact <- draw_samples_eff(eff_dist_prior_impact,  prior_impact_params$mean,  prior_impact_sec)
-  mx_post_impact  <- draw_samples_eff(eff_dist_post_impact,   post_impact_params$mean,   post_impact_sec)
-  mx_prior_offset <- draw_samples_eff(eff_dist_prior_offset,  prior_offset_params$mean,  prior_offset_sec)
-  mx_post_offset  <- draw_samples_eff(eff_dist_post_offset,   post_offset_params$mean,   post_offset_sec)
+  # Secondary parameter for non-expert points: distribution-dependent.
+  sec_for <- function(sd_val, poisson_n, nb_var) {
+    if (dist == "Poisson") poisson_n
+    else if (dist == "Negative Binomial") nb_var
+    else sd_val
+  }
+
+  mx_prior_impact <- draw_point(
+    input$prior_impact_data_type, input$mx_prior_impact_mean,
+    sec_for(input$mx_prior_impact_sd, input$impact_sample_size_prior, input$mx_prior_impact_var),
+    input$prior_impact_p_low, input$prior_impact_p50, input$prior_impact_p_high, input$prior_impact_ci_level,
+    input$prior_impact_shelf_lower, input$prior_impact_shelf_upper, input$prior_impact_shelf_dist
+  )
+  mx_post_impact <- draw_point(
+    input$post_impact_data_type, input$mx_post_impact_mean,
+    sec_for(input$mx_post_impact_sd, input$impact_sample_size_post, input$mx_post_impact_var),
+    input$post_impact_p_low, input$post_impact_p50, input$post_impact_p_high, input$post_impact_ci_level,
+    input$post_impact_shelf_lower, input$post_impact_shelf_upper, input$post_impact_shelf_dist
+  )
+  mx_prior_offset <- draw_point(
+    input$prior_offset_data_type, input$mx_prior_offset_mean,
+    sec_for(input$mx_prior_offset_sd, input$offset_sample_size_prior, input$mx_prior_offset_var),
+    input$prior_offset_p_low, input$prior_offset_p50, input$prior_offset_p_high, input$prior_offset_ci_level,
+    input$prior_offset_shelf_lower, input$prior_offset_shelf_upper, input$prior_offset_shelf_dist
+  )
+  mx_post_offset <- draw_point(
+    input$post_offset_data_type, input$mx_post_offset_mean,
+    sec_for(input$mx_post_offset_sd, input$offset_sample_size_post, input$mx_post_offset_var),
+    input$post_offset_p_low, input$post_offset_p50, input$post_offset_p_high, input$post_offset_ci_level,
+    input$post_offset_shelf_lower, input$post_offset_shelf_upper, input$post_offset_shelf_dist
+  )
 
   # Calculate raw changes
   raw_impact_change <- mx_post_impact - mx_prior_impact

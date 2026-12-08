@@ -10,6 +10,7 @@ library(kableExtra)
 library(stringr)
 library(openxlsx)
 library(tinytex)
+library(SHELF)
 
 source('./R/general_funcs.R')
 source('./R/calculation_funcs.R')
@@ -80,7 +81,8 @@ draft_fields <- c(
   "prior_impact_expert_affiliations","prior_impact_proxy_details",
   # SHELF prior impact
   "prior_impact_p_low","prior_impact_p50","prior_impact_p_high","prior_impact_ci_level",
-  
+  "prior_impact_shelf_lower","prior_impact_shelf_upper","prior_impact_shelf_dist",
+
   # Post Impact
   "mx_post_impact_mean","mx_post_impact_sd",
   "impact_sample_size_post",    # Poisson
@@ -90,7 +92,8 @@ draft_fields <- c(
   "post_impact_expert_affiliations","post_impact_proxy_details",
   # SHELF post impact
   "post_impact_p_low","post_impact_p50","post_impact_p_high","post_impact_ci_level",
-  
+  "post_impact_shelf_lower","post_impact_shelf_upper","post_impact_shelf_dist",
+
   # Offset Area
   "offset_area_unit","offset_area",
   
@@ -103,7 +106,8 @@ draft_fields <- c(
   "prior_offset_expert_affiliations","prior_offset_proxy_details",
   # SHELF prior offset
   "prior_offset_p_low","prior_offset_p50","prior_offset_p_high","prior_offset_ci_level",
-  
+  "prior_offset_shelf_lower","prior_offset_shelf_upper","prior_offset_shelf_dist",
+
   # Post Offset
   "mx_post_offset_mean","mx_post_offset_sd",
   "offset_sample_size_post",    # Poisson
@@ -113,7 +117,8 @@ draft_fields <- c(
   "post_offset_expert_affiliations","post_offset_proxy_details",
   # SHELF post offset
   "post_offset_p_low","post_offset_p50","post_offset_p_high","post_offset_ci_level",
-  
+  "post_offset_shelf_lower","post_offset_shelf_upper","post_offset_shelf_dist",
+
   # Offset confidence / time / discount
   "selected_confidence", "offset_confidence_justify",
   "time_till_end", "offset_time_till_end_justify",

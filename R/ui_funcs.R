@@ -31,6 +31,9 @@ reset_project_calc_inputs <- function(session) {
   updateNumericInput(session, "prior_impact_p50",       value = "")
   updateNumericInput(session, "prior_impact_p_high",    value = "")
   updateSelectInput( session, "prior_impact_ci_level",  selected = "0.90")
+  updateNumericInput(session, "prior_impact_shelf_lower", value = 0)
+  updateNumericInput(session, "prior_impact_shelf_upper", value = "")
+  updateSelectInput( session, "prior_impact_shelf_dist", selected = "")
   updateNumericInput(session, "impact_sample_size_prior", value = "")
   updateNumericInput(session, "mx_prior_impact_var",        value = "")
   # Post impact measurement point
@@ -45,6 +48,9 @@ reset_project_calc_inputs <- function(session) {
   updateNumericInput(session, "post_impact_p50",        value = "")
   updateNumericInput(session, "post_impact_p_high",     value = "")
   updateSelectInput( session, "post_impact_ci_level",   selected = "0.90")
+  updateNumericInput(session, "post_impact_shelf_lower", value = 0)
+  updateNumericInput(session, "post_impact_shelf_upper", value = "")
+  updateSelectInput( session, "post_impact_shelf_dist", selected = "")
   updateNumericInput(session, "impact_sample_size_post", value = "")
   updateNumericInput(session, "mx_post_impact_var",         value = "")
   
@@ -71,6 +77,9 @@ reset_project_calc_inputs <- function(session) {
   updateNumericInput(session, "prior_offset_p50",       value = "")
   updateNumericInput(session, "prior_offset_p_high",    value = "")
   updateSelectInput( session, "prior_offset_ci_level",  selected = "0.90")
+  updateNumericInput(session, "prior_offset_shelf_lower", value = 0)
+  updateNumericInput(session, "prior_offset_shelf_upper", value = "")
+  updateSelectInput( session, "prior_offset_shelf_dist", selected = "")
   updateNumericInput(session, "offset_sample_size_prior", value = "")
   updateNumericInput(session, "mx_prior_offset_var",        value = "")
   # Post offset measurement point
@@ -85,6 +94,9 @@ reset_project_calc_inputs <- function(session) {
   updateNumericInput(session, "post_offset_p50",        value = "")
   updateNumericInput(session, "post_offset_p_high",     value = "")
   updateSelectInput( session, "post_offset_ci_level",   selected = "0.90")
+  updateNumericInput(session, "post_offset_shelf_lower", value = 0)
+  updateNumericInput(session, "post_offset_shelf_upper", value = "")
+  updateSelectInput( session, "post_offset_shelf_dist", selected = "")
   updateNumericInput(session, "offset_sample_size_post", value = "")
   updateNumericInput(session, "mx_post_offset_var",         value = "")
   
@@ -127,6 +139,9 @@ restore_inputs_from_list <- function(session, ins) {
   updateNumericInput(session, "prior_impact_p50",       value  = getOr(ins, "prior_impact_p50", NA))
   updateNumericInput(session, "prior_impact_p_high",    value  = getOr(ins, "prior_impact_p_high", NA))
   updateSelectInput( session, "prior_impact_ci_level",  selected = getOr(ins, "prior_impact_ci_level", "0.90"))
+  updateNumericInput(session, "prior_impact_shelf_lower", value = getOr(ins, "prior_impact_shelf_lower", 0))
+  updateNumericInput(session, "prior_impact_shelf_upper", value = getOr(ins, "prior_impact_shelf_upper", NA))
+  updateSelectInput( session, "prior_impact_shelf_dist", selected = getOr(ins, "prior_impact_shelf_dist", ""))
   updateNumericInput(session, "impact_sample_size_prior", value = getOr(ins, "impact_sample_size_prior", NA))
   updateNumericInput(session, "mx_prior_impact_var",        value = getOr(ins, "mx_prior_impact_var", NA))
   # Post impact measurement point
@@ -141,6 +156,9 @@ restore_inputs_from_list <- function(session, ins) {
   updateNumericInput(session, "post_impact_p50",        value  = getOr(ins, "post_impact_p50", NA))
   updateNumericInput(session, "post_impact_p_high",     value  = getOr(ins, "post_impact_p_high", NA))
   updateSelectInput( session, "post_impact_ci_level",   selected = getOr(ins, "post_impact_ci_level", "0.90"))
+  updateNumericInput(session, "post_impact_shelf_lower", value = getOr(ins, "post_impact_shelf_lower", 0))
+  updateNumericInput(session, "post_impact_shelf_upper", value = getOr(ins, "post_impact_shelf_upper", NA))
+  updateSelectInput( session, "post_impact_shelf_dist", selected = getOr(ins, "post_impact_shelf_dist", ""))
   updateNumericInput(session, "impact_sample_size_post", value = getOr(ins, "impact_sample_size_post", NA))
   updateNumericInput(session, "mx_post_impact_var",        value = getOr(ins, "mx_post_impact_var", NA))
 
@@ -160,6 +178,9 @@ restore_inputs_from_list <- function(session, ins) {
   updateNumericInput(session, "prior_offset_p50",       value  = getOr(ins, "prior_offset_p50", NA))
   updateNumericInput(session, "prior_offset_p_high",    value  = getOr(ins, "prior_offset_p_high", NA))
   updateSelectInput( session, "prior_offset_ci_level",  selected = getOr(ins, "prior_offset_ci_level", "0.90"))
+  updateNumericInput(session, "prior_offset_shelf_lower", value = getOr(ins, "prior_offset_shelf_lower", 0))
+  updateNumericInput(session, "prior_offset_shelf_upper", value = getOr(ins, "prior_offset_shelf_upper", NA))
+  updateSelectInput( session, "prior_offset_shelf_dist", selected = getOr(ins, "prior_offset_shelf_dist", ""))
   updateNumericInput(session, "offset_sample_size_prior", value = getOr(ins, "offset_sample_size_prior", NA))
   updateNumericInput(session, "mx_prior_offset_var",        value = getOr(ins, "mx_prior_offset_var", NA))
   # Post offset measurement point
@@ -174,6 +195,9 @@ restore_inputs_from_list <- function(session, ins) {
   updateNumericInput(session, "post_offset_p50",        value  = getOr(ins, "post_offset_p50", NA))
   updateNumericInput(session, "post_offset_p_high",     value  = getOr(ins, "post_offset_p_high", NA))
   updateSelectInput( session, "post_offset_ci_level",   selected = getOr(ins, "post_offset_ci_level", "0.90"))
+  updateNumericInput(session, "post_offset_shelf_lower", value = getOr(ins, "post_offset_shelf_lower", 0))
+  updateNumericInput(session, "post_offset_shelf_upper", value = getOr(ins, "post_offset_shelf_upper", NA))
+  updateSelectInput( session, "post_offset_shelf_dist", selected = getOr(ins, "post_offset_shelf_dist", ""))
   updateNumericInput(session, "offset_sample_size_post", value = getOr(ins, "offset_sample_size_post", NA))
   updateNumericInput(session, "mx_post_offset_var",        value = getOr(ins, "mx_post_offset_var", NA))
   

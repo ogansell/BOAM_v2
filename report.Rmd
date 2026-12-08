@@ -57,6 +57,7 @@ suppressPackageStartupMessages({
   library(tidyr)
   library(purrr)
   library(stringr)
+  library(SHELF)
 })
 
 # ── LaTeX-escape any cell that contains special characters ──────────────────
@@ -168,7 +169,8 @@ render_field_value_table <- function(fields, values, caption = NULL) {
 # prefixing every field with it too just made the table noisier.
 measurement_point_rows <- function(data_type, mean, sd, poisson_n, nb_var,
                                     dist, p_low, p50, p_high, ci_level,
-                                    empirical_d, modelled_d, expert_d, proxy_d) {
+                                    empirical_d, modelled_d, expert_d, proxy_d,
+                                    shelf_lower = NA, shelf_upper = NA, shelf_override = "") {
   dt_val <- if (is.null(data_type) || is.na(data_type) || !nzchar(trimws(data_type))) {
     NA_character_
   } else {
@@ -194,10 +196,34 @@ measurement_point_rows <- function(data_type, mean, sd, poisson_n, nb_var,
   )
 
   if (!is.na(dt_val) && dt_val == "Expert elicited") {
+    # Re-fit here rather than trusting a stored label, so the report always
+    # reflects what SHELF would actually simulate for these inputs — the
+    # fit is cheap (no sampling) and this is the one place reviewers see
+    # which distribution the "Expert elicited" data type actually used.
+    fitted_label <- tryCatch({
+      p_low_n <- suppressWarnings(as.numeric(p_low))
+      p50_n   <- suppressWarnings(as.numeric(p50))
+      p_high_n<- suppressWarnings(as.numeric(p_high))
+      if (any(is.na(c(p_low_n, p50_n, p_high_n)))) {
+        NA_character_
+      } else {
+        shelf <- shelf_fit(p_low_n, p50_n, p_high_n, ci_level, shelf_lower, shelf_upper)
+        if (is.null(shelf)) {
+          "Could not fit (symmetric Normal approximation used)"
+        } else {
+          resolved <- shelf_resolve_family(shelf, shelf_override)
+          family_label <- c(normal="Normal", lognormal="Log-normal", gamma="Gamma", beta="Beta")[[resolved$family]]
+          paste0(family_label, if (resolved$overridden) " (overridden)" else " (best fitting)")
+        }
+      }
+    }, error = function(e) NA_character_)
+
     stat_rows <- data.frame(
       Field = c("Elicited Low Estimate", "Elicited Median Estimate",
-                "Elicited High Estimate", "Elicited CI Level"),
-      Value = c(fallback_text(p_low), fallback_text(p50), fallback_text(p_high), fallback_text(ci_level)),
+                "Elicited High Estimate", "Elicited CI Level",
+                "Plausible Minimum", "Plausible Maximum", "Fitted Distribution"),
+      Value = c(fallback_text(p_low), fallback_text(p50), fallback_text(p_high), fallback_text(ci_level),
+                fallback_text(shelf_lower), fallback_text(shelf_upper), fallback_text(fitted_label)),
       stringsAsFactors = FALSE
     )
   } else if (!is.null(dist) && !is.na(dist) && dist == "Poisson") {
@@ -559,7 +585,9 @@ if (params$long_report) {
         get_field(row, "prior_impact_p_low"), get_field(row, "prior_impact_p50"),
         get_field(row, "prior_impact_p_high"), get_field(row, "prior_impact_ci_level"),
         get_field(row, "prior_impact_empirical_details"), get_field(row, "prior_impact_modelled_details"),
-        get_field(row, "prior_impact_expert_affiliations"), get_field(row, "prior_impact_proxy_details")
+        get_field(row, "prior_impact_expert_affiliations"), get_field(row, "prior_impact_proxy_details"),
+        get_field(row, "prior_impact_shelf_lower"), get_field(row, "prior_impact_shelf_upper"),
+        get_field(row, "prior_impact_shelf_dist")
       )
       post_impact_rows <- measurement_point_rows(
         get_field(row, "post_impact_data_type"),
@@ -569,7 +597,9 @@ if (params$long_report) {
         get_field(row, "post_impact_p_low"), get_field(row, "post_impact_p50"),
         get_field(row, "post_impact_p_high"), get_field(row, "post_impact_ci_level"),
         get_field(row, "post_impact_empirical_details"), get_field(row, "post_impact_modelled_details"),
-        get_field(row, "post_impact_expert_affiliations"), get_field(row, "post_impact_proxy_details")
+        get_field(row, "post_impact_expert_affiliations"), get_field(row, "post_impact_proxy_details"),
+        get_field(row, "post_impact_shelf_lower"), get_field(row, "post_impact_shelf_upper"),
+        get_field(row, "post_impact_shelf_dist")
       )
 
       offset_area_val <- combine_value_unit(get_field(row, "offset_area"), get_field(row, "offset_area_unit"))
@@ -586,7 +616,9 @@ if (params$long_report) {
         get_field(row, "prior_offset_p_low"), get_field(row, "prior_offset_p50"),
         get_field(row, "prior_offset_p_high"), get_field(row, "prior_offset_ci_level"),
         get_field(row, "prior_offset_empirical_details"), get_field(row, "prior_offset_modelled_details"),
-        get_field(row, "prior_offset_expert_affiliations"), get_field(row, "prior_offset_proxy_details")
+        get_field(row, "prior_offset_expert_affiliations"), get_field(row, "prior_offset_proxy_details"),
+        get_field(row, "prior_offset_shelf_lower"), get_field(row, "prior_offset_shelf_upper"),
+        get_field(row, "prior_offset_shelf_dist")
       )
       post_offset_rows <- measurement_point_rows(
         get_field(row, "post_offset_data_type"),
@@ -596,7 +628,9 @@ if (params$long_report) {
         get_field(row, "post_offset_p_low"), get_field(row, "post_offset_p50"),
         get_field(row, "post_offset_p_high"), get_field(row, "post_offset_ci_level"),
         get_field(row, "post_offset_empirical_details"), get_field(row, "post_offset_modelled_details"),
-        get_field(row, "post_offset_expert_affiliations"), get_field(row, "post_offset_proxy_details")
+        get_field(row, "post_offset_expert_affiliations"), get_field(row, "post_offset_proxy_details"),
+        get_field(row, "post_offset_shelf_lower"), get_field(row, "post_offset_shelf_upper"),
+        get_field(row, "post_offset_shelf_dist")
       )
 
       confidence_rows <- data.frame(

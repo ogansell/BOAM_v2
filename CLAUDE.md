@@ -52,10 +52,25 @@ R/                     # Source directory (general_funcs.R, calculation_funcs.R,
 
 ### Expert Elicitation (SHELF)
 - Triggered when `*_data_type == "Expert elicited"` for any measurement point
-- User enters P_low, P50, P_high + CI level
-- Derived: `mean = P50`, `SD = (P_high − P_low) / (2 × qnorm((1 + CI) / 2))`
-- Always simulated as **Normal** regardless of global distribution selector
-- `shelf_to_mean_sd()` and `resolve_mean_sd()` in `calculation_funcs.R`
+- User enters P_low, P50, P_high + CI level, plus a Plausible minimum (default 0) /
+  Plausible maximum (optional, default none) and an optional distribution override
+- Uses the real `SHELF` package's `fitdist()` to least-squares-fit four candidate
+  families — Normal, Log-normal, Gamma, Beta (Beta only eligible if both bounds are
+  finite) — against the elicited percentiles, then samples via `SHELF::sampleFit()`
+  from the best (lowest sum-of-squares) family, or the user's override if eligible.
+  This preserves genuine skew instead of forcing a symmetric Normal, and the mean of
+  the fitted distribution is generally **not** equal to P50 for skewed fits (expected —
+  SHELF least-squares-fits all three points jointly, it doesn't force-match the median).
+- `shelf_fit()` and `shelf_resolve_family()` in `calculation_funcs.R`; falls back to
+  the old symmetric-Normal MoM approximation (`mean = P50`,
+  `SD = (P_high − P_low) / (2 × qnorm((1 + CI) / 2))`) only if SHELF can't fit at all
+  (validation should prevent this in the live UI — see `shelf_ordering_errors()`)
+- SHELF's optimiser fails if an elicited percentile sits exactly on the Plausible
+  minimum/maximum (e.g. P_low = 0 with minimum = 0, a common ecological case) —
+  `shelf_fit()` retries with the bound nudged by a tiny epsilon rather than losing the fit
+- Live UI preview and the PDF report (Appendix 1, long report) both show which
+  family was actually fitted, via `shelf_fit()`/`shelf_resolve_family()` — the report
+  no longer silently implies Normal
 
 ### NPBV Formula
 ```
@@ -159,7 +174,7 @@ input$save_and_reset
 - Expected sheets: `Project Details`, `Impact Attributes`, `Offset Attributes`, `Documentation` (optional), `Instructions` (reference only)
 - Column label ↔ internal ID maps: `xlsx_impact_columns()`, `xlsx_offset_columns()`, `xlsx_doc_columns()`; `rename_to_ids()` applies them
 - Join key across Impact/Offset/Documentation sheets: `biodiversity_type` + `biodiversity_component` + `biodiversity_attribute` (see `join_keys`)
-- Expert-elicited (SHELF) data type **is supported** via spreadsheet upload — the four measurement-point columns (Impact/Offset × Prior/Post) each have `EXPERT ELICITED: Lower Bound / Median / Upper Bound / CI Level` columns on the Impact Site / Offset Site sheets; when `*_data_type == "Expert elicited"`, these are required in place of the mean/SD/Poisson/NegBinomial columns (validated in `validate_xlsx_upload()`'s `point_configs` loop)
+- Expert-elicited (SHELF) data type **is supported** via spreadsheet upload — the four measurement-point columns (Impact/Offset × Prior/Post) each have `EXPERT ELICITED: Lower Bound / Median / Upper Bound / CI Level` columns on the Impact Site / Offset Site sheets, plus optional `Plausible Minimum / Plausible Maximum / Fitted Distribution Override` columns; when `*_data_type == "Expert elicited"`, the four required columns replace the mean/SD/Poisson/NegBinomial columns (validated in `validate_xlsx_upload()`'s `point_configs` loop, including that P_low < Median < P_high and Plausible Minimum < P_low)
 - **Process:** `process_xlsx_upload()` (`general_funcs.R`) re-simulates every row via `resimulate_row()`, replaces `saved_results()`/`draw_store`/`summary_results()` entirely, and restores Project Details inputs
 - **NA vs NULL gotcha:** blank cells from `read.xlsx()` come back as `NA` (e.g. `NA_character_`), not `NULL`. Guards like `if (!is.null(x) && ...)` are insufficient — also need `!is.na(x)` before any numeric/length check (`nchar()`, `>`, etc.), since `TRUE && NA` throws `"missing value where TRUE/FALSE needed"`
 
@@ -229,7 +244,7 @@ The score multiplies the offset in the NPBV formula.
 2. **Don't use symmetric CIs** — always use empirical P5/P95 from simulation vectors, not `mean ± z×SD`
 3. **Don't use `fmt_pm`** — it's a deprecated alias for `fmt_pi`; use `fmt_pi` directly
 4. **`compute_summary()` vs `compute_summary_df()`** — `compute_summary()` returns clean data for the report; `compute_summary_df()` returns HTML-formatted data for the DT table. Don't mix them.
-5. **SHELF always Normal** — expert-elicited points use Normal simulation regardless of the global `distribution` selector; the `eff_dist_*` variables handle this override in `simulate_impact_scores()`
+5. **SHELF fits its own family, independent of the global distribution** — expert-elicited points are fit and sampled via `shelf_fit()`/`SHELF::sampleFit()` regardless of the global `distribution` selector; `simulate_impact_scores()` branches on `data_type == "Expert elicited"` before ever looking at `dist`
 6. **Negative Binomial variance constraint** — variance must exceed mean; `k` blows up otherwise. The code guards: `var <- max(sec_val, mu + 0.001)`
 7. **`saved_results()` is a reactiveVal of a data.frame** — always call `saved_results()` to read, `saved_results(df)` to write
 

@@ -351,12 +351,18 @@ xlsx_impact_columns <- function() {
     "prior_impact_p50"         = "EXPERT ELICITED: Median (P50) Prior to Impact",
     "prior_impact_p_high"      = "EXPERT ELICITED: Upper Bound (P95/P75) Prior to Impact",
     "prior_impact_ci_level"    = "EXPERT ELICITED: CI Level Prior to Impact",
+    "prior_impact_shelf_lower" = "EXPERT ELICITED: Plausible Minimum Prior to Impact",
+    "prior_impact_shelf_upper" = "EXPERT ELICITED: Plausible Maximum Prior to Impact",
+    "prior_impact_shelf_dist"  = "EXPERT ELICITED: Fitted Distribution Override Prior to Impact",
 
     # --- SHELF (Expert elicited) — Post Impact ---
     "post_impact_p_low"        = "EXPERT ELICITED: Lower Bound (P5/P25) Post Impact",
     "post_impact_p50"          = "EXPERT ELICITED: Median (P50) Post Impact",
     "post_impact_p_high"       = "EXPERT ELICITED: Upper Bound (P95/P75) Post Impact",
-    "post_impact_ci_level"     = "EXPERT ELICITED: CI Level Post Impact"
+    "post_impact_ci_level"     = "EXPERT ELICITED: CI Level Post Impact",
+    "post_impact_shelf_lower"  = "EXPERT ELICITED: Plausible Minimum Post Impact",
+    "post_impact_shelf_upper"  = "EXPERT ELICITED: Plausible Maximum Post Impact",
+    "post_impact_shelf_dist"   = "EXPERT ELICITED: Fitted Distribution Override Post Impact"
   )
 }
 
@@ -387,12 +393,18 @@ xlsx_offset_columns <- function() {
     "prior_offset_p50"         = "EXPERT ELICITED: Median (P50) Prior to Offset",
     "prior_offset_p_high"      = "EXPERT ELICITED: Upper Bound (P95/P75) Prior to Offset",
     "prior_offset_ci_level"    = "EXPERT ELICITED: CI Level Prior to Offset",
+    "prior_offset_shelf_lower" = "EXPERT ELICITED: Plausible Minimum Prior to Offset",
+    "prior_offset_shelf_upper" = "EXPERT ELICITED: Plausible Maximum Prior to Offset",
+    "prior_offset_shelf_dist"  = "EXPERT ELICITED: Fitted Distribution Override Prior to Offset",
 
     # --- SHELF (Expert elicited) — Post Offset ---
     "post_offset_p_low"        = "EXPERT ELICITED: Lower Bound (P5/P25) Post Offset",
     "post_offset_p50"          = "EXPERT ELICITED: Median (P50) Post Offset",
     "post_offset_p_high"       = "EXPERT ELICITED: Upper Bound (P95/P75) Post Offset",
-    "post_offset_ci_level"     = "EXPERT ELICITED: CI Level Post Offset"
+    "post_offset_ci_level"     = "EXPERT ELICITED: CI Level Post Offset",
+    "post_offset_shelf_lower"  = "EXPERT ELICITED: Plausible Minimum Post Offset",
+    "post_offset_shelf_upper"  = "EXPERT ELICITED: Plausible Maximum Post Offset",
+    "post_offset_shelf_dist"   = "EXPERT ELICITED: Fitted Distribution Override Post Offset"
   )
 }
 
@@ -636,12 +648,14 @@ validate_xlsx_upload <- function(filepath) {
            sd = "mx_prior_impact_sd", n = "impact_sample_size_prior",
            var = "mx_prior_impact_var",
            p_low = "prior_impact_p_low", p50 = "prior_impact_p50",
-           p_high = "prior_impact_p_high", ci_level = "prior_impact_ci_level"),
+           p_high = "prior_impact_p_high", ci_level = "prior_impact_ci_level",
+           shelf_lower = "prior_impact_shelf_lower"),
       list(dt = "post_impact_data_type", mean = "mx_post_impact_mean",
            sd = "mx_post_impact_sd", n = "impact_sample_size_post",
            var = "mx_post_impact_var",
            p_low = "post_impact_p_low", p50 = "post_impact_p50",
-           p_high = "post_impact_p_high", ci_level = "post_impact_ci_level")
+           p_high = "post_impact_p_high", ci_level = "post_impact_ci_level",
+           shelf_lower = "post_impact_shelf_lower")
     )
 
     for (pc in point_configs) {
@@ -656,12 +670,19 @@ validate_xlsx_upload <- function(filepath) {
                     paste0("'", shelf_fld, "' is required when Data Type is 'Expert elicited'"))
           }
         }
-        # p_high must exceed p_low (sanity check — SD would otherwise be negative/garbage)
-        lo <- suppressWarnings(as.numeric(row[[pc$p_low]]))
-        hi <- suppressWarnings(as.numeric(row[[pc$p_high]]))
-        if (!is.na(lo) && !is.na(hi) && hi <= lo) {
+        # P_low < Median < P_high strictly — required by SHELF::fitdist()
+        lo  <- suppressWarnings(as.numeric(row[[pc$p_low]]))
+        med <- suppressWarnings(as.numeric(row[[pc$p50]]))
+        hi  <- suppressWarnings(as.numeric(row[[pc$p_high]]))
+        if (!is.na(lo) && !is.na(med) && !is.na(hi) && !(lo < med && med < hi)) {
           add_err(i, "Impact", pc$p_high,
-                  paste0("'", pc$p_high, "' must be greater than '", pc$p_low, "'"))
+                  paste0("'", pc$p_low, "', '", pc$p50, "' and '", pc$p_high, "' must be in strictly increasing order"))
+        }
+        # Plausible minimum, if given, must be strictly below P_low
+        shelf_lower <- suppressWarnings(as.numeric(row[[pc$shelf_lower]]))
+        if (!is.null(row[[pc$shelf_lower]]) && !is.na(shelf_lower) && !is.na(lo) && shelf_lower >= lo) {
+          add_err(i, "Impact", pc$shelf_lower,
+                  paste0("'", pc$shelf_lower, "' must be strictly less than '", pc$p_low, "'"))
         }
         next  # skip the mean/SD/etc checks below — not applicable for SHELF rows
       }
@@ -730,12 +751,14 @@ validate_xlsx_upload <- function(filepath) {
            sd = "mx_prior_offset_sd", n = "offset_sample_size_prior",
            var = "mx_prior_offset_var",
            p_low = "prior_offset_p_low", p50 = "prior_offset_p50",
-           p_high = "prior_offset_p_high", ci_level = "prior_offset_ci_level"),
+           p_high = "prior_offset_p_high", ci_level = "prior_offset_ci_level",
+           shelf_lower = "prior_offset_shelf_lower"),
       list(dt = "post_offset_data_type", mean = "mx_post_offset_mean",
            sd = "mx_post_offset_sd", n = "offset_sample_size_post",
            var = "mx_post_offset_var",
            p_low = "post_offset_p_low", p50 = "post_offset_p50",
-           p_high = "post_offset_p_high", ci_level = "post_offset_ci_level")
+           p_high = "post_offset_p_high", ci_level = "post_offset_ci_level",
+           shelf_lower = "post_offset_shelf_lower")
     )
 
     for (pc in point_configs) {
@@ -750,12 +773,19 @@ validate_xlsx_upload <- function(filepath) {
                     paste0("'", shelf_fld, "' is required when Data Type is 'Expert elicited'"))
           }
         }
-        # p_high must exceed p_low (sanity check — SD would otherwise be negative/garbage)
-        lo <- suppressWarnings(as.numeric(row[[pc$p_low]]))
-        hi <- suppressWarnings(as.numeric(row[[pc$p_high]]))
-        if (!is.na(lo) && !is.na(hi) && hi <= lo) {
+        # P_low < Median < P_high strictly — required by SHELF::fitdist()
+        lo  <- suppressWarnings(as.numeric(row[[pc$p_low]]))
+        med <- suppressWarnings(as.numeric(row[[pc$p50]]))
+        hi  <- suppressWarnings(as.numeric(row[[pc$p_high]]))
+        if (!is.na(lo) && !is.na(med) && !is.na(hi) && !(lo < med && med < hi)) {
           add_err(i, "Offset", pc$p_high,
-                  paste0("'", pc$p_high, "' must be greater than '", pc$p_low, "'"))
+                  paste0("'", pc$p_low, "', '", pc$p50, "' and '", pc$p_high, "' must be in strictly increasing order"))
+        }
+        # Plausible minimum, if given, must be strictly below P_low
+        shelf_lower <- suppressWarnings(as.numeric(row[[pc$shelf_lower]]))
+        if (!is.null(row[[pc$shelf_lower]]) && !is.na(shelf_lower) && !is.na(lo) && shelf_lower >= lo) {
+          add_err(i, "Offset", pc$shelf_lower,
+                  paste0("'", pc$shelf_lower, "' must be strictly less than '", pc$p_low, "'"))
         }
         next  # skip the mean/SD/etc checks below — not applicable for SHELF rows
       }
